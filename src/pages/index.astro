@@ -1,139 +1,1286 @@
 ---
 import { links, scenes } from "../site.js";
+const totalShots = scenes.length;
 ---
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Penumbra: relight footage in After Effects</title>
-  <meta name="description" content="A free, open-source After Effects plug-in for Windows that relights your footage." />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" />
+  <title>Penumbra — Move the light after the shot</title>
+  <meta name="description" content="A free, open-source After Effects plug-in for Windows that builds depth and normal maps from your footage so you can relight it." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" />
 </head>
 <body>
-  <nav>
-    <strong>Penumbra</strong>
-    <span><a href={links.github} target="_blank" rel="noopener">GitHub</a><a href="#support">Support</a></span>
+  <!-- Subtle animated noise overlay -->
+  <div class="noise" aria-hidden="true"></div>
+
+  <!-- Fixed Minimal Top Telemetry Bar -->
+  <header class="topbar">
+    <a href="#sequence" class="brand">
+      <svg class="brand-iris" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.35"/>
+        <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.5" class="iris-core"/>
+        <path d="M12 2V6M12 18V22M2 12H6M18 12H22" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span>PENUMBRA</span>
+    </a>
+
+    <div class="telemetry mono" aria-hidden="true">
+      <span id="tc-readout">TC 00:00:00:00</span>
+      <span class="sep">/</span>
+      <span id="act-readout">TITLE</span>
+    </div>
+
+    <div class="top-actions">
+      <a href="#info" class="top-link">Skip to Info</a>
+      <a href={links.download} class="top-dl">Download</a>
+    </div>
+  </header>
+
+  <!-- Right-Edge Motion Rail (jump to any shot or info) -->
+  <nav class="rail" aria-label="Scroll chapters">
+    <button type="button" class="rail-dot" data-jump="0" aria-label="Opening title">
+      <span class="mono">00</span>
+    </button>
+    {scenes.map((s, i) => (
+      <button type="button" class="rail-dot" data-jump={i + 1} style={`--dot-c: ${s.accent}`} aria-label={`Shot ${s.code}: ${s.name}`}>
+        <span class="mono">{s.code}</span>
+      </button>
+    ))}
+    <button type="button" class="rail-dot rail-info" data-jump={totalShots + 1} aria-label="Compatibility and Download">
+      <span class="mono">DL</span>
+    </button>
   </nav>
 
-  <main>
-    <header>
-      <h1>Move the light after the shot.</h1>
-      <p>Penumbra is a free After Effects plug-in that builds depth and normal maps from your footage, so you can relight it.</p>
-      <p><a class="button" href={links.download}>Download for Windows</a></p>
-    </header>
+  <!-- =========================================================
+       ACT 0–6: PINNED 3D SCROLL-DRIVEN MOTION GRAPHICS SEQUENCE
+       ========================================================= -->
+  <section class="sequence" id="sequence" style={`height: ${(totalShots + 1.8) * 115}vh`} aria-label="Scroll-driven showcase of Penumbra">
+    <div class="sticky-stage" id="sticky-stage">
+      <!-- Deep 2D/3D Motion-Graphics Grid & Light Rays -->
+      <div class="bg-grid" id="bg-grid" aria-hidden="true"></div>
+      <div class="bg-glow" id="bg-glow" aria-hidden="true"></div>
+      <svg class="bg-vectors" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g id="vec-rings" stroke="rgba(255,255,255,0.08)" fill="none" stroke-width="1">
+          <circle cx="720" cy="450" r="260" stroke-dasharray="6 10" />
+          <circle cx="720" cy="450" r="420" />
+          <circle cx="720" cy="450" r="590" stroke-dasharray="2 14" />
+        </g>
+        <g id="vec-axes" stroke="rgba(255,255,255,0.09)" stroke-width="1">
+          <line x1="0" y1="450" x2="1440" y2="450" />
+          <line x1="720" y1="0" x2="720" y2="900" />
+        </g>
+      </svg>
 
-    <section aria-label="Before and after comparison">
-      <div class="stage">
-        <video class="after" muted playsinline preload="auto" src={scenes[0].after}></video>
-        <video class="before" muted playsinline preload="auto" src={scenes[0].before}></video>
-        <span class="tag left">Before</span><span class="tag right">After</span>
-        <div class="line"></div>
-        <input type="range" min="0" max="100" value="50" step="0.5" aria-label="Amount of original footage shown" />
-        <p class="error" hidden>This video could not be loaded.</p>
+      <!-- Scroll-scrubbed horizontal ruler ticks -->
+      <div class="ruler" aria-hidden="true">
+        <div class="ruler-track" id="ruler-track"></div>
       </div>
-      <div class="controls">
-        <div class="scenes">
-          {scenes.map((s, i) => <button data-before={s.before} data-after={s.after} aria-pressed={i === 0 ? "true" : "false"}>{s.name}</button>)}
+
+      <!-- OPENING TITLE (splits in 2D/3D as you start scrolling) -->
+      <div class="title-card" id="title-card">
+        <div class="title-split top" id="title-top">PEN</div>
+        <div class="title-sub mono" id="title-sub">
+          <span>AFTER EFFECTS RELIGHTING PLUG-IN</span>
+          <span class="pulse">SCROLL TO SCRUB TIMELINE ↓</span>
         </div>
-        <button id="play">Play</button>
+        <div class="title-split bottom" id="title-bottom">UMBRA</div>
       </div>
-    </section>
 
-    <section class="features">
-      <div><h2>Light it your way</h2><p>Point, spot and parallel lights, with several blending modes.</p></div>
-      <div><h2>Shadows with shape</h2><p>Scene shadows, plus blinds, windows, leaves, caustics or your own layer.</p></div>
-      <div><h2>Built for your pipeline</h2><p>8, 16 and 32-bit colour, motion-aware smoothing and optional GPU acceleration.</p></div>
-    </section>
+      <!-- 3D SHOT LAYERS (each has its own 2D+3D scroll transition!) -->
+      <div class="scene-deck" id="scene-deck">
+        {scenes.map((s, i) => (
+          <article
+            class="shot-layer"
+            data-shot={i}
+            data-fx={i}
+            style={`--accent: ${s.accent};`}
+            aria-label={`Shot ${s.code}: ${s.name}`}
+          >
+            <!-- Floating parallax index behind the card -->
+            <div class="shot-bg-num" aria-hidden="true">{s.code}</div>
 
-    <section>
-      <h2>Install it</h2>
-      <ol>
-        <li>Close After Effects and run the installer.</li>
-        <li>In Preferences, under Scripting &amp; Expressions, allow scripts to write files and access the network.</li>
-        <li>Apply Effect, Penumbra, Penumbra to a layer and click Generate Maps.</li>
-      </ol>
-    </section>
+            <div class="shot-3d-wrap">
+              <!-- Outer 3D frame -->
+              <div class="shot-frame" data-frame={i}>
+                <!-- AFTER / RELIT Plate -->
+                <div class="plate plate-after">
+                  <div class="slate slate-after" aria-hidden="true">
+                    <span class="corner tl"></span><span class="corner tr"></span>
+                    <span class="corner bl"></span><span class="corner br"></span>
+                    <div class="slate-copy">
+                      <span class="mono tag-accent">SHOT {s.code} · RELIT</span>
+                      <span class="slate-title">{s.name}</span>
+                      <span class="mono muted">{s.after}</span>
+                    </div>
+                  </div>
+                  <video class="v-after" muted loop playsinline preload="metadata" src={s.after}></video>
+                  <span class="hud-tag right mono">Relit</span>
+                </div>
 
-    <section id="support" class="support">
-      <h2>Support Penumbra</h2>
-      <p>Penumbra is free and open source. If it helps your work, you can chip in.</p>
-      <a class="button" href={links.donate} target="_blank" rel="noopener">Donate</a>
-    </section>
-  </main>
+                <!-- BEFORE / ORIGINAL Plate (separates in 3D on Shot 04!) -->
+                <div class="plate plate-before">
+                  <div class="slate slate-before" aria-hidden="true">
+                    <span class="corner tl"></span><span class="corner tr"></span>
+                    <span class="corner bl"></span><span class="corner br"></span>
+                    <div class="slate-copy">
+                      <span class="mono muted">SHOT {s.code} · ORIGINAL</span>
+                      <span class="slate-title">{s.name}</span>
+                      <span class="mono muted">{s.before}</span>
+                    </div>
+                  </div>
+                  <video class="v-before" muted loop playsinline preload="metadata" src={s.before}></video>
+                  <span class="hud-tag left mono">Original</span>
+                </div>
 
-  <footer>Released under the MIT License. Depth model: [MODEL NAME] by [AUTHORS], under its own license.</footer>
+                <!-- 2D Animated Venetian slats overlay (active on Shot 02) -->
+                {i === 1 && (
+                  <div class="fx-slats" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span><span></span><span></span>
+                  </div>
+                )}
+
+                <!-- 2D Animated wipe line -->
+                <div class="wipe-bar" aria-hidden="true">
+                  <span class="wipe-pip"></span>
+                </div>
+              </div>
+
+              <!-- Motion-tracked caption bar -->
+              <div class="shot-hud">
+                <div class="shot-hud-left">
+                  <span class="hud-dot" aria-hidden="true"></span>
+                  <span class="mono">{s.code} / {String(totalShots).padStart(2, "0")}</span>
+                  <h2>{s.name}</h2>
+                </div>
+                <div class="shot-hud-right">
+                  <span class="mono fx-badge">{s.lightType}</span>
+                  <p>{s.description}</p>
+                </div>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <!-- Bottom-Left Live SVG Scroll Progress Dial -->
+      <div class="dial" aria-hidden="true">
+        <svg width="64" height="64" viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+          <circle id="dial-arc" cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-dasharray="163.36" stroke-dashoffset="163.36" transform="rotate(-90 32 32)" />
+        </svg>
+        <span class="mono" id="dial-pct">0%</span>
+      </div>
+
+      <!-- Bottom-Right Wipe Hint -->
+      <div class="wipe-hint mono" aria-hidden="true">
+        <span id="wipe-readout">WIPE 50%</span>
+        <span>· MOVE POINTER TO SCRUB</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       FINAL ACT: REVEALED INFORMATION, COMPATIBILITY & DOWNLOAD
+       ========================================================= -->
+  <section class="info-reveal" id="info">
+    <div class="info-inner">
+      <!-- Reveal Hero Banner -->
+      <div class="info-hero reveal-item">
+        <span class="mono eyebrow">End of Reel · Ready to install</span>
+        <h2 class="big-title">Move the light<br />after the shot.</h2>
+        <p class="info-lead">
+          Penumbra builds depth and normal maps from your footage inside After Effects—giving you real lights, shaped shadows, and full float colour locally on Windows.
+        </p>
+        <div class="cta-row">
+          <a href={links.download} class="btn-primary">Download for Windows</a>
+          <a href={links.github} target="_blank" rel="noopener noreferrer" class="btn-outline">View on GitHub</a>
+        </div>
+        <p class="mono small-note">Free &amp; open source · MIT License · Zero cloud uploads</p>
+      </div>
+
+      <!-- Compatibility Matrix -->
+      <div class="compat-block reveal-item">
+        <div class="block-head">
+          <span class="mono eyebrow">Compatibility</span>
+          <h3>Runs straight inside your pipeline.</h3>
+        </div>
+        <div class="compat-grid">
+          <div class="compat-cell">
+            <span class="mono muted">OPERATING SYSTEM</span>
+            <strong>Windows 10 / 11</strong>
+            <p>64-bit native installer</p>
+          </div>
+          <div class="compat-cell">
+            <span class="mono muted">HOST APPLICATION</span>
+            <strong>After Effects</strong>
+            <p>Effect → Penumbra → Penumbra</p>
+          </div>
+          <div class="compat-cell">
+            <span class="mono muted">COLOUR DEPTH</span>
+            <strong>8, 16 &amp; 32-bit</strong>
+            <p>Full float compositing support</p>
+          </div>
+          <div class="compat-cell">
+            <span class="mono muted">ACCELERATION</span>
+            <strong>Optional GPU</strong>
+            <p>Motion-aware temporal smoothing</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Features Grid -->
+      <div class="features-block reveal-item">
+        <div class="block-head">
+          <span class="mono eyebrow">Capabilities</span>
+          <h3>What you can do with it.</h3>
+        </div>
+        <div class="features-grid">
+          <article class="f-card">
+            <span class="mono f-num">01</span>
+            <h4>Light it your way</h4>
+            <p>Point, spot and parallel lights with several blending modes and soft falloff control.</p>
+          </article>
+          <article class="f-card">
+            <span class="mono f-num">02</span>
+            <h4>Shadows with shape</h4>
+            <p>Scene shadows plus blinds, windows, leaves, caustics—or project your own custom layer.</p>
+          </article>
+          <article class="f-card">
+            <span class="mono f-num">03</span>
+            <h4>Built for your pipeline</h4>
+            <p>8, 16 and 32-bit colour, motion-aware smoothing to eliminate flicker, and optional GPU acceleration.</p>
+          </article>
+        </div>
+      </div>
+
+      <!-- Install Steps -->
+      <div class="install-block reveal-item">
+        <div class="block-head">
+          <span class="mono eyebrow">Setup</span>
+          <h3>Install in three steps.</h3>
+        </div>
+        <ol class="steps-row">
+          <li>
+            <span class="mono step-n">01</span>
+            <h4>Run the installer</h4>
+            <p>Close After Effects and run <code>PenumbraSetup.exe</code>.</p>
+          </li>
+          <li>
+            <span class="mono step-n">02</span>
+            <h4>Allow scripting</h4>
+            <p>In Preferences under Scripting &amp; Expressions, allow scripts to write files and access the network.</p>
+          </li>
+          <li>
+            <span class="mono step-n">03</span>
+            <h4>Generate Maps</h4>
+            <p>Apply <em>Effect → Penumbra → Penumbra</em> to a layer and click <strong>Generate Maps</strong>.</p>
+          </li>
+        </ol>
+      </div>
+
+      <!-- Support Strip -->
+      <div class="support-strip reveal-item">
+        <div>
+          <span class="mono eyebrow">Open Source</span>
+          <h3>Support Penumbra</h3>
+          <p>Penumbra is free and open source. If it helps your work, you can chip in.</p>
+        </div>
+        <div class="cta-row">
+          <a href={links.donate} target="_blank" rel="noopener noreferrer" class="btn-primary">Donate</a>
+          <a href={links.github} target="_blank" rel="noopener noreferrer" class="btn-outline">GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span class="brand-foot">PENUMBRA</span>
+      <span class="mono muted">MIT License · Depth model: [MODEL NAME] by [AUTHORS], under its own license.</span>
+      <a href="#sequence" class="mono replay-link">Replay sequence ↑</a>
+    </footer>
+  </section>
+
+  <script define:vars={{ scenes }}>
+    window.__SHOTS__ = scenes;
+  </script>
 
   <script>
+    const shots = window.__SHOTS__;
+    const N = shots.length;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const $ = (s) => document.querySelector(s);
-    const stage = $(".stage"), before = $(".before"), after = $(".after");
-    const play = $("#play"), error = $(".error"), range = $(".stage input");
-    let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let visible = true;
-    const ready = () => before.readyState >= 3 && after.readyState >= 3;
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
 
-    function update() {
-      play.textContent = wanted ? "Pause" : "Play";
-      if (wanted && visible && ready()) {
-        before.play().catch(() => {}); after.play().catch(() => {});
-      } else { before.pause(); after.pause(); }
+    const sequence = $("#sequence");
+    const titleCard = $("#title-card");
+    const titleTop = $("#title-top");
+    const titleBottom = $("#title-bottom");
+    const titleSub = $("#title-sub");
+    const bgGrid = $("#bg-grid");
+    const bgGlow = $("#bg-glow");
+    const vecRings = $("#vec-rings");
+    const vecAxes = $("#vec-axes");
+    const rulerTrack = $("#ruler-track");
+    const dialArc = $("#dial-arc");
+    const dialPct = $("#dial-pct");
+    const tcReadout = $("#tc-readout");
+    const actReadout = $("#act-readout");
+    const wipeReadout = $("#wipe-readout");
+    const layers = $$(".shot-layer");
+    const railDots = $$(".rail-dot");
+
+    const CIRC = 163.36;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const smoothstep = (t) => t * t * (3 - 2 * t);
+
+    // Populate ruler ticks once
+    let ticksHtml = "";
+    for (let i = 0; i < 90; i++) {
+      ticksHtml += `<i class="${i % 5 === 0 ? "major" : ""}"></i>`;
     }
-    // "after" leads; "before" is pulled back into step if it drifts.
-    function sync() {
-      if (Math.abs(before.currentTime - after.currentTime) > 0.08 && !before.seeking)
-        before.currentTime = after.currentTime;
-      requestAnimationFrame(sync);
+    rulerTrack.innerHTML = ticksHtml;
+
+    // Video ready wiring
+    $$("video").forEach((v) => {
+      v.addEventListener("canplay", () => v.classList.add("ready"));
+      if (v.readyState >= 2) v.classList.add("ready");
+    });
+
+    // Pointer manual wipe override on the active shot
+    let pointerOverride = null;
+    let pointerTimer = 0;
+    addEventListener("pointermove", (e) => {
+      pointerOverride = clamp((e.clientX / innerWidth) * 100, 0, 100);
+      clearTimeout(pointerTimer);
+      pointerTimer = setTimeout(() => { pointerOverride = null; }, 1600);
+    });
+
+    // Scroll timeline chapters
+    const totalSegments = N + 1.1; // 0..0.95 title, 0.95..N+0.95 shots, tail reveal
+    let targetP = 0;
+    let curP = 0;
+
+    function measureScroll() {
+      const rect = sequence.getBoundingClientRect();
+      const maxScroll = Math.max(1, sequence.offsetHeight - innerHeight);
+      targetP = clamp(-rect.top / maxScroll, 0, 1);
     }
-    sync();
-    after.addEventListener("ended", () => { before.currentTime = after.currentTime = 0; update(); });
-    for (const v of [before, after]) {
-      v.addEventListener("canplay", update);
-      v.addEventListener("error", () => (error.hidden = false));
-      if (v.error) error.hidden = false;
+    addEventListener("scroll", measureScroll, { passive: true });
+    addEventListener("resize", measureScroll);
+    measureScroll();
+
+    // Jump buttons (right rail)
+    railDots.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const j = Number(btn.dataset.jump);
+        if (j === N + 1) {
+          $("#info").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+          return;
+        }
+        const maxScroll = sequence.offsetHeight - innerHeight;
+        const frac = j === 0 ? 0 : (0.11 + ((j - 0.5) / N) * 0.82);
+        const dest = sequence.offsetTop + maxScroll * clamp(frac, 0, 1);
+        scrollTo({ top: dest, behavior: reduced ? "auto" : "smooth" });
+      });
+    });
+
+    // Intersection reveal for the Information section below
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) e.target.classList.add("in");
+      });
+    }, { threshold: 0.14 });
+    $$(".reveal-item").forEach((el) => io.observe(el));
+
+    // Helper: format faux timecode from scroll progress
+    function formatTC(p) {
+      const totalFrames = Math.floor(p * 600);
+      const ff = String(totalFrames % 24).padStart(2, "0");
+      const ss = String(Math.floor(totalFrames / 24) % 60).padStart(2, "0");
+      const mm = String(Math.floor(totalFrames / 1440)).padStart(2, "0");
+      return `TC 00:${mm}:${ss}:${ff}`;
     }
-    range.addEventListener("input", () => stage.style.setProperty("--x", range.value + "%"));
-    play.addEventListener("click", () => { wanted = !wanted; update(); });
-    document.querySelectorAll(".scenes button").forEach((b) => b.addEventListener("click", () => {
-      document.querySelectorAll(".scenes button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-      error.hidden = true;
-      before.pause(); after.pause();
-      before.src = b.dataset.before; after.src = b.dataset.after;
-    }));
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; update(); }).observe(stage);
-    update();
+
+    // Core 60fps scroll-driven 2D + 3D motion-graphics renderer
+    function render(p) {
+      // 1. Persistent HUD telemetry
+      dialArc.setAttribute("stroke-dashoffset", String(CIRC * (1 - p)));
+      dialPct.textContent = `${Math.round(p * 100)}%`;
+      tcReadout.textContent = formatTC(p);
+      rulerTrack.style.transform = `translate3d(${-p * 42}%, 0, 0)`;
+
+      // 2. Background 2D/3D vector choreography
+      vecRings.style.transform = `rotate(${p * 140}deg) scale(${0.88 + p * 0.34})`;
+      vecRings.style.transformOrigin = "720px 450px";
+      vecAxes.style.transform = `rotate(${Math.sin(p * Math.PI * 2) * 8}deg)`;
+      vecAxes.style.transformOrigin = "720px 450px";
+      bgGrid.style.transform = `perspective(900px) rotateX(62deg) translate3d(0, ${(p * 240) % 120}px, -160px)`;
+
+      // 3. Opening Title Split (0 -> 0.12)
+      const tp = clamp(p / 0.12, 0, 1);
+      const te = smoothstep(tp);
+      titleTop.style.transform = `translate3d(${-te * 65}vw, ${-te * 18}vh, ${te * 120}px) rotate(${-te * 6}deg)`;
+      titleBottom.style.transform = `translate3d(${te * 65}vw, ${te * 18}vh, ${te * 120}px) rotate(${te * 6}deg)`;
+      titleSub.style.opacity = String(1 - te * 1.4);
+      titleCard.style.opacity = String(1 - clamp((tp - 0.7) / 0.3, 0, 1));
+      titleCard.style.visibility = tp >= 1 ? "hidden" : "visible";
+
+      // 4. Per-shot 3D Transitions (0.08 -> 0.96)
+      const reelStart = 0.08;
+      const reelEnd = 0.96;
+      const span = (reelEnd - reelStart) / N;
+
+      let dominantIdx = -1;
+      let dominantScore = 0;
+
+      layers.forEach((layer, i) => {
+        const sStart = reelStart + i * span;
+        const local = (p - sStart) / span; // <0 entering before, 0..1 active, >1 exiting after
+        const inView = local > -0.45 && local < 1.45;
+
+        const wrap = layer.querySelector(".shot-3d-wrap");
+        const frame = layer.querySelector(".shot-frame");
+        const plateAfter = layer.querySelector(".plate-after");
+        const plateBefore = layer.querySelector(".plate-before");
+        const wipeBar = layer.querySelector(".wipe-bar");
+        const bgNum = layer.querySelector(".shot-bg-num");
+        const hud = layer.querySelector(".shot-hud");
+        const vBefore = layer.querySelector(".v-before");
+        const vAfter = layer.querySelector(".v-after");
+
+        if (!inView) {
+          layer.style.opacity = "0";
+          layer.style.visibility = "hidden";
+          vBefore.pause();
+          vAfter.pause();
+          return;
+        }
+
+        layer.style.visibility = "visible";
+
+        // Smooth visibility envelope
+        const enter = clamp((local + 0.4) / 0.42, 0, 1);
+        const exit = clamp((1.35 - local) / 0.42, 0, 1);
+        const vis = Math.min(enter, exit);
+        layer.style.opacity = String(smoothstep(vis));
+
+        if (vis > dominantScore) {
+          dominantScore = vis;
+          dominantIdx = i;
+        }
+
+        // Play/pause active video pair
+        if (vis > 0.35) {
+          if (vBefore.readyState >= 2) vBefore.play().catch(() => {});
+          if (vAfter.readyState >= 2) vAfter.play().catch(() => {});
+          if (vBefore.classList.contains("ready") && vAfter.classList.contains("ready")) {
+            if (Math.abs(vBefore.currentTime - vAfter.currentTime) > 0.09 && !vBefore.seeking) {
+              vBefore.currentTime = vAfter.currentTime;
+            }
+          }
+        } else {
+          vBefore.pause();
+          vAfter.pause();
+        }
+
+        // Automated Before/After wipe driven by scroll progress (or manual pointer override)
+        const autoWipe = 12 + smoothstep(clamp((local - 0.1) / 0.8, 0, 1)) * 76;
+        const wipe = (vis > 0.65 && pointerOverride !== null) ? pointerOverride : autoWipe;
+
+        // Defaults
+        let tx = 0, ty = 0, tz = 0, rx = 0, ry = 0, rz = 0, sc = 1;
+        let frameClip = "none";
+        let beforeTransform = "none";
+        let afterTransform = "none";
+
+        const c = local - 0.5; // -0.5 -> 0 -> +0.5 centered
+
+        if (i === 0) {
+          // FX 0: Z-Zoom Iris Wipe
+          const r = 18 + smoothstep(enter) * 100;
+          frameClip = enter < 0.99 ? `circle(${r}% at 50% 50%)` : "none";
+          tz = c * -240;
+          rx = c * -20;
+          sc = 0.86 + smoothstep(enter) * 0.14 - Math.max(0, c) * 0.14;
+        } else if (i === 1) {
+          // FX 1: 3D Y-Axis Hinge Swing + Animated Venetian Slats
+          ry = -c * 58;
+          tx = -c * 24;
+          tz = -Math.abs(c) * 260;
+          sc = 0.9 + (1 - Math.min(1, Math.abs(c) * 2)) * 0.1;
+          const slats = layer.querySelectorAll(".fx-slats span");
+          slats.forEach((sl, si) => {
+            const wave = Math.max(0, 1 - Math.abs(local - 0.12 - si * 0.12) * 3.2);
+            sl.style.transform = `scaleY(${wave * 0.85})`;
+          });
+        } else if (i === 2) {
+          // FX 2: Diagonal Polygon Blade Slice
+          const cut = smoothstep(enter) * 145;
+          frameClip = enter < 0.98
+            ? `polygon(${Math.max(0, cut - 145)}% 0%, ${Math.min(100, cut)}% 0%, ${Math.min(100, cut + 20)}% 100%, ${Math.max(0, cut - 165)}% 100%)`
+            : "none";
+          rz = c * -5;
+          tx = c * -10;
+          tz = -Math.abs(c) * 180;
+        } else if (i === 3) {
+          // FX 3: Dual-Plane 3D Parallax Separation (Before & After float apart!)
+          const split = Math.sin(clamp(local, 0, 1) * Math.PI);
+          ry = -c * 26;
+          rx = c * 10;
+          beforeTransform = `translate3d(${-split * 32}px, ${split * -14}px, ${split * 90}px)`;
+          afterTransform = `translate3d(${split * 32}px, ${split * 14}px, ${-split * 90}px)`;
+          tz = -Math.abs(c) * 140;
+        } else if (i === 4) {
+          // FX 4: Perspective Floor Tunnel Flip
+          rx = -c * 46;
+          ty = c * -26;
+          tz = -Math.abs(c) * 320;
+          sc = 0.8 + (1 - Math.min(1, Math.abs(c) * 2)) * 0.2;
+        } else {
+          // FX 5: Grand Rotating Diamond Aperture Exit into Info Section
+          const d = 10 + smoothstep(enter) * 120;
+          frameClip = enter < 0.98
+            ? `polygon(50% ${50 - d}%, ${50 + d}% 50%, 50% ${50 + d}%, ${50 - d}% 50%)`
+            : "none";
+          const exitPush = Math.max(0, local - 0.72) / 0.5;
+          sc = 1 - exitPush * 0.24;
+          tz = -exitPush * 340;
+          rx = exitPush * 16;
+        }
+
+        if (reduced) {
+          wrap.style.transform = "none";
+          frame.style.clipPath = "none";
+          plateBefore.style.transform = "none";
+          plateAfter.style.transform = "none";
+        } else {
+          wrap.style.transform = `perspective(1400px) translate3d(${tx}vw, ${ty}vh, ${tz}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${sc})`;
+          frame.style.clipPath = frameClip;
+          plateBefore.style.transform = beforeTransform;
+          plateAfter.style.transform = afterTransform;
+        }
+
+        // Wipe clip-path & line
+        plateBefore.style.clipPath = `inset(0 ${100 - wipe}% 0 0)`;
+        wipeBar.style.left = `${wipe}%`;
+
+        // Floating parallax background number & caption offset
+        bgNum.style.transform = `translate3d(${c * -14}vw, ${c * 8}vh, -200px)`;
+        hud.style.transform = `translate3d(${c * 4}vw, 0, 40px)`;
+
+        if (dominantIdx === i) {
+          wipeReadout.textContent = `WIPE ${Math.round(wipe)}%`;
+        }
+      });
+
+      // Update active accent, glow, readout, and right rail
+      if (dominantIdx >= 0) {
+        const s = shots[dominantIdx];
+        document.documentElement.style.setProperty("--active-accent", s.accent);
+        actReadout.textContent = `${s.code} · ${s.name.toUpperCase()}`;
+        bgGlow.style.background = `radial-gradient(58% 54% at 50% 48%, color-mix(in srgb, ${s.accent} 26%, transparent), transparent 72%)`;
+        railDots.forEach((d) => d.setAttribute("aria-current", String(Number(d.dataset.jump) === dominantIdx + 1)));
+      } else if (p < 0.08) {
+        actReadout.textContent = "TITLE";
+        railDots.forEach((d) => d.setAttribute("aria-current", String(Number(d.dataset.jump) === 0)));
+      } else {
+        actReadout.textContent = "INFO & DL";
+        railDots.forEach((d) => d.setAttribute("aria-current", String(Number(d.dataset.jump) === N + 1)));
+      }
+    }
+
+    function loop() {
+      curP += (targetP - curP) * (reduced ? 1 : 0.1);
+      render(curP);
+      requestAnimationFrame(loop);
+    }
+    render(0);
+    requestAnimationFrame(loop);
   </script>
 
   <style is:global>
-    :root { --night:#17142b; --shade:#24203f; --light:#f3efe6; --dim:#b3adcf; --lamp:#ff8a1f; }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin:0; background:var(--night); color:var(--light); font:1.05rem/1.6 "Bricolage Grotesque", system-ui, sans-serif; }
-    nav, main, footer { max-width:68rem; margin:auto; padding:1.25rem; }
-    nav, .controls { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
-    a { color:inherit; } nav a { margin-left:1.25rem; }
-    h1 { font-size:clamp(2.4rem,7vw,4.8rem); line-height:1; margin:2rem 0 1rem; letter-spacing:-.02em; }
-    header p { max-width:36rem; color:var(--dim); }
-    section { margin-top:4rem; scroll-margin-top:1rem; }
-    header + section { margin-top:2rem; }
-    .button { display:inline-block; background:var(--lamp); color:var(--night); font-weight:700; text-decoration:none; padding:.8rem 1.4rem; border-radius:999px; }
-    .stage { --x:50%; position:relative; aspect-ratio:16/9; background:#000; overflow:hidden; border-radius:.6rem; }
-    .stage video, .stage input { position:absolute; inset:0; width:100%; height:100%; }
-    .stage video { object-fit:cover; }
-    .before { clip-path:inset(0 calc(100% - var(--x)) 0 0); }
-    .stage input { opacity:0; margin:0; cursor:ew-resize; touch-action:pan-y; z-index:2; }
-    .line { position:absolute; top:0; bottom:0; left:var(--x); width:2px; background:var(--lamp); box-shadow:0 0 24px 4px var(--lamp); }
-    .stage:has(input:focus-visible) { outline:3px solid var(--lamp); outline-offset:3px; }
-    .tag { position:absolute; bottom:.75rem; background:#000a; padding:.1rem .7rem; border-radius:999px; font-size:.85rem; }
-    .left { left:.75rem; } .right { right:.75rem; }
-    .error { position:absolute; top:1rem; left:1rem; margin:0; }
-    .controls { margin-top:1rem; }
-    .scenes { display:flex; gap:.5rem; flex-wrap:wrap; }
-    button { font:inherit; color:var(--light); background:var(--shade); border:0; border-radius:999px; padding:.4rem 1.1rem; cursor:pointer; }
-    button[aria-pressed="true"] { background:var(--light); color:var(--night); }
-    .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:2rem; }
-    .features p, footer { color:var(--dim); }
-    .support { background:var(--shade); padding:2rem; border-radius:.6rem; }
-    footer { margin-top:3rem; font-size:.9rem; }
+    :root {
+      --bg: #050507;
+      --surface: #0c0d11;
+      --text: #f5f4f0;
+      --muted: #848691;
+      --line: rgba(255, 255, 255, 0.11);
+      --line-hi: rgba(255, 255, 255, 0.28);
+      --active-accent: #ff9b42;
+      --font-display: "Syne", system-ui, sans-serif;
+      --font-body: "Space Grotesk", system-ui, sans-serif;
+      --font-mono: "Space Mono", ui-monospace, monospace;
+      --pad: clamp(18px, 4vw, 48px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    .mono { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; }
+    .muted { color: var(--muted); }
+
+    /* Subtle analog noise */
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0.04;
+      background-image: radial-gradient(rgba(255,255,255,0.7) 0.5px, transparent 0.5px);
+      background-size: 3px 3px;
+    }
+
+    /* TOP TELEMETRY BAR */
+    .topbar {
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px var(--pad);
+      background: linear-gradient(180deg, rgba(5,5,7,0.88), rgba(5,5,7,0));
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+    }
+    .iris-core { color: var(--active-accent); transition: color 0.4s ease; }
+    .telemetry {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: rgba(245, 244, 240, 0.78);
+    }
+    .telemetry .sep { color: var(--muted); }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .top-link {
+      font-size: 13px;
+      text-decoration: none;
+      color: var(--muted);
+      transition: color 0.16s ease;
+    }
+    .top-link:hover { color: var(--text); }
+    .top-dl {
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: var(--text);
+      color: var(--bg);
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .top-dl:hover { transform: translateY(-1px); background: #fff; }
+
+    /* RIGHT-EDGE MOTION RAIL */
+    .rail {
+      position: fixed;
+      right: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rail-dot {
+      border: 0;
+      background: transparent;
+      padding: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      color: var(--muted);
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
+    .rail-dot::after {
+      content: "";
+      width: 14px;
+      height: 2px;
+      background: rgba(255,255,255,0.22);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    .rail-dot span { opacity: 0.45; font-size: 9.5px; transition: opacity 0.2s ease; }
+    .rail-dot:hover span, .rail-dot[aria-current="true"] span { opacity: 1; color: var(--text); }
+    .rail-dot[aria-current="true"]::after {
+      width: 28px;
+      background: var(--dot-c, var(--active-accent));
+      box-shadow: 0 0 12px var(--dot-c, var(--active-accent));
+    }
+
+    /* PINNED 3D SEQUENCE */
+    .sequence {
+      position: relative;
+      width: 100%;
+    }
+    .sticky-stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* 3D Perspective floor grid */
+    .bg-grid {
+      position: absolute;
+      inset: 38% -25% -40% -25%;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: linear-gradient(180deg, transparent 0%, #000 35%, transparent 95%);
+      transform-origin: center top;
+    }
+    .bg-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(58% 54% at 50% 48%, rgba(255,155,66,0.18), transparent 72%);
+      transition: background 0.5s ease;
+    }
+    .bg-vectors {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Scrolling film ruler */
+    .ruler {
+      position: absolute;
+      top: 66px;
+      left: 0;
+      right: 0;
+      height: 14px;
+      overflow: hidden;
+      opacity: 0.25;
+      pointer-events: none;
+    }
+    .ruler-track {
+      display: flex;
+      align-items: flex-start;
+      gap: 24px;
+      width: 220%;
+    }
+    .ruler-track i {
+      width: 1px;
+      height: 6px;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .ruler-track i.major { height: 13px; }
+
+    /* OPENING KINETIC TITLE */
+    .title-card {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      perspective: 1200px;
+    }
+    .title-split {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(68px, 16vw, 210px);
+      line-height: 0.84;
+      letter-spacing: -0.04em;
+      text-transform: uppercase;
+      will-change: transform;
+    }
+    .title-split.bottom {
+      color: transparent;
+      -webkit-text-stroke: 2px rgba(245, 244, 240, 0.85);
+    }
+    .title-sub {
+      margin: 18px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .pulse {
+      color: var(--active-accent);
+      animation: bob 2s ease-in-out infinite;
+    }
+    @keyframes bob {
+      0%, 100% { transform: translateY(0); opacity: 0.7; }
+      50% { transform: translateY(5px); opacity: 1; }
+    }
+
+    /* 3D SHOT DECK */
+    .scene-deck {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+    }
+    .shot-layer {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+    .shot-bg-num {
+      position: absolute;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(180px, 34vw, 480px);
+      line-height: 0.8;
+      color: rgba(255, 255, 255, 0.03);
+      pointer-events: none;
+      will-change: transform;
+    }
+    .shot-3d-wrap {
+      width: min(82vw, 1120px);
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    .shot-frame {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--line-hi);
+      box-shadow:
+        0 40px 100px rgba(0,0,0,0.85),
+        0 0 80px -25px color-mix(in srgb, var(--accent) 45%, transparent);
+      transform-style: preserve-3d;
+      background: #0a0a0e;
+      overflow: hidden;
+      will-change: clip-path;
+    }
+    .plate {
+      position: absolute;
+      inset: 0;
+      will-change: transform, clip-path;
+    }
+    .plate video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .plate video.ready { opacity: 1; }
+
+    /* Registration slate placeholder until real videos are added */
+    .slate {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+    .slate-before { background-color: #17181f; }
+    .slate-after {
+      background-color: #090a0e;
+      background-image:
+        radial-gradient(62% 62% at 50% 42%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 72%),
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: auto, 48px 48px, 48px 48px;
+    }
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: rgba(255,255,255,0.28);
+      border-style: solid;
+    }
+    .corner.tl { top: 20px; left: 20px; border-width: 1.5px 0 0 1.5px; }
+    .corner.tr { top: 20px; right: 20px; border-width: 1.5px 1.5px 0 0; }
+    .corner.bl { bottom: 20px; left: 20px; border-width: 0 0 1.5px 1.5px; }
+    .corner.br { bottom: 20px; right: 20px; border-width: 0 1.5px 1.5px 0; }
+    .slate-copy {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tag-accent { color: var(--accent); }
+    .slate-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(28px, 4.2vw, 56px);
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .hud-tag {
+      position: absolute;
+      top: 14px;
+      z-index: 4;
+      padding: 4px 10px;
+      font-size: 10px;
+      text-transform: uppercase;
+      background: rgba(5,5,7,0.72);
+      border: 1px solid var(--line);
+    }
+    .hud-tag.left { left: 14px; }
+    .hud-tag.right { right: 14px; color: var(--accent); }
+
+    /* Venetian slats 2D overlay on Shot 02 */
+    .fx-slats {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .fx-slats span {
+      height: 11%;
+      background: rgba(5, 5, 7, 0.72);
+      transform-origin: top center;
+      transform: scaleY(0);
+    }
+
+    /* Wipe Bar */
+    .wipe-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: #fff;
+      box-shadow: 0 0 18px var(--accent);
+      z-index: 5;
+      pointer-events: none;
+    }
+    .wipe-pip {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 44px;
+      border-radius: 999px;
+      background: var(--text);
+      box-shadow: 0 0 18px rgba(0,0,0,0.8);
+    }
+
+    /* Motion-tracked Caption Bar */
+    .shot-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 24px;
+      margin-top: 16px;
+      will-change: transform;
+    }
+    .shot-hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent);
+    }
+    .shot-hud h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(22px, 2.5vw, 32px);
+      letter-spacing: -0.02em;
+    }
+    .shot-hud-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .fx-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    .shot-hud p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      max-width: 340px;
+    }
+
+    /* BOTTOM HUD DIAL & HINT */
+    .dial {
+      position: absolute;
+      left: var(--pad);
+      bottom: 24px;
+      z-index: 40;
+      display: grid;
+      place-items: center;
+      color: var(--active-accent);
+      pointer-events: none;
+    }
+    .dial svg, .dial span { grid-area: 1 / 1; }
+    .dial span { font-size: 10px; color: var(--text); }
+    .wipe-hint {
+      position: absolute;
+      right: var(--pad);
+      bottom: 34px;
+      z-index: 40;
+      color: var(--muted);
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+    }
+    #wipe-readout { color: var(--text); }
+
+    /* =========================================================
+       FINAL ACT: REVEALED INFO & DOWNLOAD
+       ========================================================= */
+    .info-reveal {
+      position: relative;
+      z-index: 30;
+      background: linear-gradient(180deg, #07080c 0%, #050507 100%);
+      border-top: 1px solid var(--line-hi);
+      box-shadow: 0 -40px 100px rgba(0,0,0,0.9);
+    }
+    .info-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: clamp(80px, 11vw, 140px) var(--pad) 72px;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(64px, 9vw, 112px);
+    }
+    .reveal-item {
+      opacity: 0;
+      transform: translateY(36px) perspective(900px) rotateX(8deg);
+      transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-item.in {
+      opacity: 1;
+      transform: translateY(0) perspective(900px) rotateX(0deg);
+    }
+    .eyebrow {
+      display: block;
+      color: var(--active-accent);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .big-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(44px, 7vw, 96px);
+      line-height: 0.94;
+      letter-spacing: -0.04em;
+    }
+    .info-lead {
+      margin: 22px 0 30px;
+      max-width: 560px;
+      font-size: 18px;
+      line-height: 1.6;
+      color: #c8cad4;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 28px;
+      border-radius: 999px;
+      background: var(--text);
+      color: var(--bg);
+      font-weight: 700;
+      font-size: 15px;
+      text-decoration: none;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .btn-primary:hover { transform: translateY(-2px); background: #fff; }
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 26px;
+      border-radius: 999px;
+      border: 1px solid var(--line-hi);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+      transition: background 0.16s ease;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.08); }
+    .small-note { margin: 18px 0 0; color: var(--muted); }
+
+    .block-head { margin-bottom: 28px; }
+    .block-head h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(28px, 3.8vw, 44px);
+      letter-spacing: -0.025em;
+    }
+
+    /* Compatibility */
+    .compat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .compat-cell {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .compat-cell strong { font-size: 20px; }
+    .compat-cell p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+    /* Features */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .f-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .f-num { color: var(--active-accent); }
+    .f-card h4 {
+      margin: 14px 0 8px;
+      font-family: var(--font-display);
+      font-size: 22px;
+    }
+    .f-card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+    /* Install */
+    .steps-row {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .steps-row li {
+      border-top: 1px solid var(--line-hi);
+      padding-top: 22px;
+    }
+    .step-n { color: var(--active-accent); }
+    .steps-row h4 { margin: 12px 0 8px; font-size: 20px; }
+    .steps-row p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+    .steps-row code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(255,255,255,0.08);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* Support */
+    .support-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 36px;
+      border-radius: 18px;
+      border: 1px solid var(--line-hi);
+      background: linear-gradient(120deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+    }
+    .support-strip h3 { margin: 0 0 6px; font-family: var(--font-display); font-size: 28px; }
+    .support-strip p { margin: 0; color: var(--muted); }
+
+    /* Footer */
+    .footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px var(--pad) 44px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand-foot {
+      font-family: var(--font-display);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .replay-link { text-decoration: none; color: var(--text); }
+    .replay-link:hover { color: var(--active-accent); }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .compat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .features-grid, .steps-row { grid-template-columns: 1fr; }
+      .rail, .telemetry, .wipe-hint { display: none; }
+      .shot-3d-wrap { width: 92vw; }
+    }
+    @media (max-width: 640px) {
+      .top-link { display: none; }
+      .compat-grid { grid-template-columns: 1fr; }
+      .shot-hud p { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal-item { opacity: 1; transform: none; }
+      .pulse { animation: none; }
+    }
   </style>
 </body>
 </html>
