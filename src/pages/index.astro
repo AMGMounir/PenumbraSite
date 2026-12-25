@@ -1,0 +1,139 @@
+---
+import { links, scenes } from "../site.js";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Penumbra: relight footage in After Effects</title>
+  <meta name="description" content="A free, open-source After Effects plug-in for Windows that relights your footage." />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" />
+</head>
+<body>
+  <nav>
+    <strong>Penumbra</strong>
+    <span><a href={links.github} target="_blank" rel="noopener">GitHub</a><a href="#support">Support</a></span>
+  </nav>
+
+  <main>
+    <header>
+      <h1>Move the light after the shot.</h1>
+      <p>Penumbra is a free After Effects plug-in that builds depth and normal maps from your footage, so you can relight it.</p>
+      <p><a class="button" href={links.download}>Download for Windows</a></p>
+    </header>
+
+    <section aria-label="Before and after comparison">
+      <div class="stage">
+        <video class="after" muted playsinline preload="auto" src={scenes[0].after}></video>
+        <video class="before" muted playsinline preload="auto" src={scenes[0].before}></video>
+        <span class="tag left">Before</span><span class="tag right">After</span>
+        <div class="line"></div>
+        <input type="range" min="0" max="100" value="50" step="0.5" aria-label="Amount of original footage shown" />
+        <p class="error" hidden>This video could not be loaded.</p>
+      </div>
+      <div class="controls">
+        <div class="scenes">
+          {scenes.map((s, i) => <button data-before={s.before} data-after={s.after} aria-pressed={i === 0 ? "true" : "false"}>{s.name}</button>)}
+        </div>
+        <button id="play">Play</button>
+      </div>
+    </section>
+
+    <section class="features">
+      <div><h2>Light it your way</h2><p>Point, spot and parallel lights, with several blending modes.</p></div>
+      <div><h2>Shadows with shape</h2><p>Scene shadows, plus blinds, windows, leaves, caustics or your own layer.</p></div>
+      <div><h2>Built for your pipeline</h2><p>8, 16 and 32-bit colour, motion-aware smoothing and optional GPU acceleration.</p></div>
+    </section>
+
+    <section>
+      <h2>Install it</h2>
+      <ol>
+        <li>Close After Effects and run the installer.</li>
+        <li>In Preferences, under Scripting &amp; Expressions, allow scripts to write files and access the network.</li>
+        <li>Apply Effect, Penumbra, Penumbra to a layer and click Generate Maps.</li>
+      </ol>
+    </section>
+
+    <section id="support" class="support">
+      <h2>Support Penumbra</h2>
+      <p>Penumbra is free and open source. If it helps your work, you can chip in.</p>
+      <a class="button" href={links.donate} target="_blank" rel="noopener">Donate</a>
+    </section>
+  </main>
+
+  <footer>Released under the MIT License. Depth model: [MODEL NAME] by [AUTHORS], under its own license.</footer>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const stage = $(".stage"), before = $(".before"), after = $(".after");
+    const play = $("#play"), error = $(".error"), range = $(".stage input");
+    let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let visible = true;
+    const ready = () => before.readyState >= 3 && after.readyState >= 3;
+
+    function update() {
+      play.textContent = wanted ? "Pause" : "Play";
+      if (wanted && visible && ready()) {
+        before.play().catch(() => {}); after.play().catch(() => {});
+      } else { before.pause(); after.pause(); }
+    }
+    // "after" leads; "before" is pulled back into step if it drifts.
+    function sync() {
+      if (Math.abs(before.currentTime - after.currentTime) > 0.08 && !before.seeking)
+        before.currentTime = after.currentTime;
+      requestAnimationFrame(sync);
+    }
+    sync();
+    after.addEventListener("ended", () => { before.currentTime = after.currentTime = 0; update(); });
+    for (const v of [before, after]) {
+      v.addEventListener("canplay", update);
+      v.addEventListener("error", () => (error.hidden = false));
+      if (v.error) error.hidden = false;
+    }
+    range.addEventListener("input", () => stage.style.setProperty("--x", range.value + "%"));
+    play.addEventListener("click", () => { wanted = !wanted; update(); });
+    document.querySelectorAll(".scenes button").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".scenes button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+      error.hidden = true;
+      before.pause(); after.pause();
+      before.src = b.dataset.before; after.src = b.dataset.after;
+    }));
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; update(); }).observe(stage);
+    update();
+  </script>
+
+  <style is:global>
+    :root { --night:#17142b; --shade:#24203f; --light:#f3efe6; --dim:#b3adcf; --lamp:#ff8a1f; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin:0; background:var(--night); color:var(--light); font:1.05rem/1.6 "Bricolage Grotesque", system-ui, sans-serif; }
+    nav, main, footer { max-width:68rem; margin:auto; padding:1.25rem; }
+    nav, .controls { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    a { color:inherit; } nav a { margin-left:1.25rem; }
+    h1 { font-size:clamp(2.4rem,7vw,4.8rem); line-height:1; margin:2rem 0 1rem; letter-spacing:-.02em; }
+    header p { max-width:36rem; color:var(--dim); }
+    section { margin-top:4rem; scroll-margin-top:1rem; }
+    header + section { margin-top:2rem; }
+    .button { display:inline-block; background:var(--lamp); color:var(--night); font-weight:700; text-decoration:none; padding:.8rem 1.4rem; border-radius:999px; }
+    .stage { --x:50%; position:relative; aspect-ratio:16/9; background:#000; overflow:hidden; border-radius:.6rem; }
+    .stage video, .stage input { position:absolute; inset:0; width:100%; height:100%; }
+    .stage video { object-fit:cover; }
+    .before { clip-path:inset(0 calc(100% - var(--x)) 0 0); }
+    .stage input { opacity:0; margin:0; cursor:ew-resize; touch-action:pan-y; z-index:2; }
+    .line { position:absolute; top:0; bottom:0; left:var(--x); width:2px; background:var(--lamp); box-shadow:0 0 24px 4px var(--lamp); }
+    .stage:has(input:focus-visible) { outline:3px solid var(--lamp); outline-offset:3px; }
+    .tag { position:absolute; bottom:.75rem; background:#000a; padding:.1rem .7rem; border-radius:999px; font-size:.85rem; }
+    .left { left:.75rem; } .right { right:.75rem; }
+    .error { position:absolute; top:1rem; left:1rem; margin:0; }
+    .controls { margin-top:1rem; }
+    .scenes { display:flex; gap:.5rem; flex-wrap:wrap; }
+    button { font:inherit; color:var(--light); background:var(--shade); border:0; border-radius:999px; padding:.4rem 1.1rem; cursor:pointer; }
+    button[aria-pressed="true"] { background:var(--light); color:var(--night); }
+    .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:2rem; }
+    .features p, footer { color:var(--dim); }
+    .support { background:var(--shade); padding:2rem; border-radius:.6rem; }
+    footer { margin-top:3rem; font-size:.9rem; }
+  </style>
+</body>
+</html>
