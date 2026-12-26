@@ -1,8 +1,8 @@
 // Edit your links and demo shots here.
 export const links = {
-  download: "https://github.com/YOUR-USER/Penumbra/releases/latest/download/PenumbraSetup.exe",
-  donate: "https://ko-fi.com/YOUR-NAME",
-  github: "https://github.com/YOUR-USER/Penumbra",
+  download: "https://endmunir.gumroad.com/l/Penumbra",
+  donate: "https://ko-fi.com/fixyourselfdude",
+  github: "https://github.com/AMGMounir/Penumbra-Plugin",
 };
 
 // Put matching H.264 MP4 pairs in public/videos/ (same resolution, duration & fps).
